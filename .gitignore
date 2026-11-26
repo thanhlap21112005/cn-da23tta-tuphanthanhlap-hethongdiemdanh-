@@ -1,0 +1,25 @@
+# Local Python environments and test/build caches
+.venv/
+.pytest_cache/
+**/__pycache__/
+*.py[cod]
+
+# Local configuration and secrets
+backend/.env
+frontend/.env.local
+
+# Runtime data, including the local database and consented face images
+backend/data/
+
+# Biometric sample images must be supplied locally when running image scripts
+ai/tests/*.jpg
+
+# Frontend dependencies and build artifacts
+frontend/node_modules/
+frontend/dist/
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

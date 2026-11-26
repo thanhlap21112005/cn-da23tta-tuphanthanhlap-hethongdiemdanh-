@@ -1,0 +1,16 @@
+"""initial schema
+Revision ID: 0001_initial
+"""
+from alembic import op
+import sqlalchemy as sa
+revision="0001_initial"; down_revision=None; branch_labels=None; depends_on=None
+def upgrade():
+    op.create_table("lop_hoc", sa.Column("id", sa.Unicode(36), primary_key=True), sa.Column("ma_lop", sa.Unicode(30), nullable=False, unique=True), sa.Column("ten_lop", sa.Unicode(150), nullable=False), sa.Column("mo_ta", sa.Unicode(500)), sa.Column("faculty", sa.Unicode(150), nullable=False), sa.Column("cohort", sa.Unicode(40), nullable=False), sa.Column("status", sa.Unicode(30), nullable=False))
+    op.create_table("mon_hoc", sa.Column("id", sa.Unicode(36), primary_key=True), sa.Column("ma_mon", sa.Unicode(30), nullable=False, unique=True), sa.Column("ten_mon", sa.Unicode(150), nullable=False), sa.Column("so_tin_chi", sa.Integer(), nullable=False), sa.Column("lecturer", sa.Unicode(120), nullable=False), sa.Column("status", sa.Unicode(30), nullable=False))
+    op.create_table("sinh_vien", sa.Column("id", sa.Unicode(36), primary_key=True), sa.Column("mssv", sa.Unicode(30), nullable=False, unique=True), sa.Column("ho_ten", sa.Unicode(120), nullable=False), sa.Column("email", sa.Unicode(254), nullable=False), sa.Column("lop_id", sa.Unicode(36), sa.ForeignKey("lop_hoc.id"), nullable=False), sa.Column("phone", sa.Unicode(25)), sa.Column("trang_thai", sa.Unicode(30), nullable=False), sa.Column("face_registered", sa.Boolean(), nullable=False))
+    op.create_table("buoi_hoc", sa.Column("id", sa.Unicode(80), primary_key=True), sa.Column("lop_id", sa.Unicode(36), sa.ForeignKey("lop_hoc.id"), nullable=False), sa.Column("mon_id", sa.Unicode(36), sa.ForeignKey("mon_hoc.id"), nullable=False), sa.Column("ngay_hoc", sa.Date(), nullable=False), sa.Column("gio_bat_dau", sa.Time(), nullable=False), sa.Column("gio_ket_thuc", sa.Time(), nullable=False), sa.Column("trang_thai", sa.Unicode(30), nullable=False), sa.CheckConstraint("gio_bat_dau < gio_ket_thuc", name="ck_buoi_hoc_time"))
+    op.create_table("diem_danh", sa.Column("id", sa.Unicode(36), primary_key=True), sa.Column("sinh_vien_id", sa.Unicode(36), sa.ForeignKey("sinh_vien.id"), nullable=False), sa.Column("buoi_hoc_id", sa.Unicode(80), sa.ForeignKey("buoi_hoc.id"), nullable=False), sa.Column("thoi_gian_diem_danh", sa.Time()), sa.Column("trang_thai", sa.Unicode(20), nullable=False), sa.Column("phuong_thuc", sa.Unicode(50), nullable=False), sa.UniqueConstraint("sinh_vien_id", "buoi_hoc_id", name="uq_diem_danh_student_session"))
+    op.create_table("khuon_mat", sa.Column("id", sa.Unicode(36), primary_key=True), sa.Column("sinh_vien_id", sa.Unicode(36), sa.ForeignKey("sinh_vien.id"), nullable=False), sa.Column("embedding", sa.JSON()), sa.Column("model_name", sa.Unicode(80), nullable=False), sa.Column("created_at", sa.DateTime(), nullable=False))
+    op.create_table("nguoi_dung", sa.Column("id", sa.Unicode(36), primary_key=True), sa.Column("ten_dang_nhap", sa.Unicode(80), nullable=False, unique=True), sa.Column("mat_khau_hash", sa.Unicode(255), nullable=False), sa.Column("vai_tro", sa.Unicode(50), nullable=False), sa.Column("trang_thai", sa.Unicode(30), nullable=False))
+def downgrade():
+    for table in ("nguoi_dung", "khuon_mat", "diem_danh", "buoi_hoc", "sinh_vien", "mon_hoc", "lop_hoc"): op.drop_table(table)
