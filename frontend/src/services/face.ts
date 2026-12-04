@@ -17,16 +17,21 @@ export type FaceRecognizeResponse = { recognized: boolean; recognition_state: 'u
 export type FaceRecognitionMatch = Omit<FaceRecognizeResponse, 'processing_time_ms'> & { bounding_box: { x1: number; y1: number; x2: number; y2: number } }
 export type FaceRecognizeManyResponse = { face_count: number; faces: FaceRecognitionMatch[]; processing_time_ms: number; message: string }
 
+// Face analysis can wait for the model to finish loading on a fresh backend,
+// and training analyses every collected image, so both need longer timeouts.
+const FACE_TIMEOUT_MS = 60_000
+const TRAIN_TIMEOUT_MS = 300_000
+
 function imageForm(file: Blob, name = 'camera-frame.jpg') { const form = new FormData(); form.append('file', file, name); return form }
 
 export const faceApi = {
   status: () => apiRequest<FaceStatus>('/api/face/status'),
-  detect: (file: Blob) => apiRequest<FaceDetectResponse>('/api/face/detect', { method: 'POST', body: imageForm(file) }),
+  detect: (file: Blob) => apiRequest<FaceDetectResponse>('/api/face/detect', { method: 'POST', body: imageForm(file), timeoutMs: FACE_TIMEOUT_MS }),
   registration: (studentId: string) => apiRequest<FaceRegistration>(`/api/face/registrations/${encodeURIComponent(studentId)}`),
   startRegistration: (studentId: string, targetCount: number) => { const form = new FormData(); form.append('consent', 'true'); form.append('target_count', String(targetCount)); return apiRequest<FaceRegistration>(`/api/face/registrations/${encodeURIComponent(studentId)}/start`, { method: 'POST', body: form }) },
-  capture: (studentId: string, file: Blob) => apiRequest<FaceCaptureResponse>(`/api/face/registrations/${encodeURIComponent(studentId)}/capture`, { method: 'POST', body: imageForm(file, 'registration-frame.jpg') }),
-  train: (studentId: string) => apiRequest<FaceRegistration>(`/api/face/registrations/${encodeURIComponent(studentId)}/train`, { method: 'POST' }),
-  recognize: (file: Blob, sessionId: string) => { const form = imageForm(file); form.append('session_id', sessionId); return apiRequest<FaceRecognizeResponse>('/api/face/recognize', { method: 'POST', body: form }) },
-  recognizeMany: (file: Blob, sessionId: string) => { const form = imageForm(file); form.append('session_id', sessionId); return apiRequest<FaceRecognizeManyResponse>('/api/face/recognize/many', { method: 'POST', body: form }) },
+  capture: (studentId: string, file: Blob) => apiRequest<FaceCaptureResponse>(`/api/face/registrations/${encodeURIComponent(studentId)}/capture`, { method: 'POST', body: imageForm(file, 'registration-frame.jpg'), timeoutMs: FACE_TIMEOUT_MS }),
+  train: (studentId: string) => apiRequest<FaceRegistration>(`/api/face/registrations/${encodeURIComponent(studentId)}/train`, { method: 'POST', timeoutMs: TRAIN_TIMEOUT_MS }),
+  recognize: (file: Blob, sessionId: string) => { const form = imageForm(file); form.append('session_id', sessionId); return apiRequest<FaceRecognizeResponse>('/api/face/recognize', { method: 'POST', body: form, timeoutMs: FACE_TIMEOUT_MS }) },
+  recognizeMany: (file: Blob, sessionId: string) => { const form = imageForm(file); form.append('session_id', sessionId); return apiRequest<FaceRecognizeManyResponse>('/api/face/recognize/many', { method: 'POST', body: form, timeoutMs: FACE_TIMEOUT_MS }) },
   revoke: (studentId: string) => apiRequest<void>(`/api/face/${encodeURIComponent(studentId)}`, { method: 'DELETE' }),
 }

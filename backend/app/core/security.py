@@ -81,3 +81,9 @@ def require_admin_or_lecturer(current_user: UserModel = Depends(get_current_user
     if current_user.role not in {"Admin", "Giảng viên"}:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Tài khoản không có quyền thực hiện thao tác này.")
     return current_user
+
+
+def require_admin(current_user: UserModel = Depends(get_current_user)) -> UserModel:
+    if current_user.role != "Admin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Chỉ Admin mới được thực hiện thao tác này.")
+    return current_user

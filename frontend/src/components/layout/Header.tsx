@@ -1,5 +1,6 @@
-import { Bell, Menu, Search } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
+import { initials } from '../../utils/initials'
 
 type HeaderProps = {
   title: string
@@ -27,20 +28,12 @@ export function Header({ title, onOpenSidebar }: HeaderProps) {
       </div>
 
       <div className="header-actions">
-        <label className="global-search">
-          <Search size={18} />
-          <input placeholder="Tìm kiếm nhanh..." aria-label="Tìm kiếm nhanh" />
-        </label>
-        <button className="icon-button" type="button" aria-label="Thông báo">
-          <Bell size={20} />
-          <span className="notification-dot" />
-        </button>
         <div className="header-account" title={user?.role}>
           <div className="header-account-copy">
             <strong>{user?.username ?? 'Người dùng'}</strong>
             <span>{user?.role ?? 'Chưa đăng nhập'}</span>
           </div>
-          <div className="header-avatar">QT</div>
+          <div className="header-avatar">{initials(user?.username)}</div>
         </div>
       </div>
     </header>

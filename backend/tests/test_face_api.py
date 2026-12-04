@@ -1,3 +1,5 @@
+from datetime import date, datetime, timedelta
+
 import cv2
 import numpy as np
 
@@ -31,6 +33,15 @@ class MultiFaceService:
 
 def _use_fake(service): app.dependency_overrides[face_service.get_face_service] = lambda: service
 def _file(variant: int = 0): return {'file': (f'face-{variant}.png', _png_bytes(variant), 'image/png')}
+
+
+def _live_session(client, *, start_offset_minutes: int = 1) -> str:
+    """Create a session running today; attendance is only recorded for such sessions."""
+    start = max(datetime.combine(date.today(), datetime.min.time()), datetime.now() - timedelta(minutes=start_offset_minutes))
+    payload = {"class_id": "class-01", "course_id": "course-01", "date": date.today().isoformat(), "start_time": start.time().replace(microsecond=0).isoformat(), "end_time": "23:59:59", "status": "Đang diễn ra"}
+    created = client.post("/api/sessions", json=payload)
+    assert created.status_code == 201, created.text
+    return created.json()["id"]
 
 
 def _collect(client, student_id: str = 'student-01'):
@@ -77,6 +88,7 @@ def test_new_student_initial_registration_accepts_its_first_capture(client):
 
 def test_collect_train_recognize_and_revoke(client):
     _use_fake(FakeFaceService())
+    session_id = _live_session(client)
     try:
         _collect(client)
         trained = client.post('/api/face/registrations/student-01/train')
@@ -87,10 +99,10 @@ def test_collect_train_recognize_and_revoke(client):
         assert student['face_status'] == 'TRAINED'
         assert student['face_registered'] is True
 
-        responses = [client.post('/api/face/recognize', data={'session_id': 'session-01'}, files=_file(44)) for _ in range(3)]
+        responses = [client.post('/api/face/recognize', data={'session_id': session_id}, files=_file(44)) for _ in range(3)]
         assert [response.status_code for response in responses] == [200, 200, 200]
         assert responses[-1].json()['attendance_state'] == 'recorded'
-        repeated = client.post('/api/face/recognize', data={'session_id': 'session-01'}, files=_file(45))
+        repeated = client.post('/api/face/recognize', data={'session_id': session_id}, files=_file(45))
         assert repeated.json()['attendance_state'] == 'already_attended'
         assert len(client.get('/api/attendance', params={'student_id': 'student-01'}).json()) == 1
 
@@ -116,20 +128,21 @@ def test_training_failure_does_not_mark_student_trained(client):
 def test_recognition_requires_consecutive_matching_frames(client):
     face_routes._stability.clear()
     _use_fake(FakeFaceService())
+    session_id = _live_session(client)
     try:
         _collect(client)
         assert client.post('/api/face/registrations/student-01/train').status_code == 200
-        first = client.post('/api/face/recognize', data={'session_id': 'session-01'}, files=_file(1))
+        first = client.post('/api/face/recognize', data={'session_id': session_id}, files=_file(1))
         assert first.json()['attendance_state'] == 'stabilizing'
 
         # A rejected frame breaks the sequence, so an old match cannot be
         # combined with a later match to create attendance.
         _use_fake(FakeFaceService(embedding=-np.ones(512, dtype=np.float32)))
-        rejected = client.post('/api/face/recognize', data={'session_id': 'session-01'}, files=_file(2))
+        rejected = client.post('/api/face/recognize', data={'session_id': session_id}, files=_file(2))
         assert rejected.json()['recognized'] is False
 
         _use_fake(FakeFaceService())
-        after_rejection = client.post('/api/face/recognize', data={'session_id': 'session-01'}, files=_file(3))
+        after_rejection = client.post('/api/face/recognize', data={'session_id': session_id}, files=_file(3))
         assert after_rejection.json()['stable_frames'] == 1
         assert after_rejection.json()['attendance_state'] == 'stabilizing'
     finally: app.dependency_overrides.clear()
@@ -138,6 +151,7 @@ def test_recognition_requires_consecutive_matching_frames(client):
 def test_recognize_many_tracks_each_student_and_records_them_once(client):
     face_routes._stability.clear()
     positive, negative = np.ones(512, dtype=np.float32), -np.ones(512, dtype=np.float32)
+    session_id = _live_session(client)
     try:
         _use_fake(FakeFaceService(embedding=positive))
         _collect(client)
@@ -154,14 +168,14 @@ def test_recognize_many_tracks_each_student_and_records_them_once(client):
         assert client.post(f'/api/face/registrations/{second_id}/train').status_code == 200
 
         _use_fake(MultiFaceService([positive, negative]))
-        responses = [client.post('/api/face/recognize/many', data={'session_id': 'session-01'}, files=_file(index)) for index in range(3)]
+        responses = [client.post('/api/face/recognize/many', data={'session_id': session_id}, files=_file(index)) for index in range(3)]
         assert [response.status_code for response in responses] == [200, 200, 200]
         body = responses[-1].json()
         assert body['face_count'] == 2
         assert {item['student_id'] for item in body['faces'] if item['recognized']} == {'student-01', second_id}
         assert {item['attendance_state'] for item in body['faces']} == {'recorded'}
         attendance = client.get('/api/attendance').json()
-        assert {item['student_id'] for item in attendance if item['session_id'] == 'session-01'} == {'student-01', second_id}
+        assert {item['student_id'] for item in attendance if item['session_id'] == session_id} == {'student-01', second_id}
     finally: app.dependency_overrides.clear()
 
 
@@ -170,4 +184,80 @@ def test_face_rejects_bad_upload(client):
     try:
         response = client.post('/api/face/detect', files={'file': ('fake.jpg', b'not-an-image', 'image/jpeg')})
         assert response.status_code == 415
+    finally: app.dependency_overrides.clear()
+
+
+def _train_student_01(client):
+    _collect(client)
+    assert client.post('/api/face/registrations/student-01/train').status_code == 200
+
+
+def test_recognition_rejects_sessions_that_are_not_running_today(client):
+    face_routes._stability.clear()
+    _use_fake(FakeFaceService())
+    try:
+        _train_student_01(client)
+        ended = client.post('/api/face/recognize/many', data={'session_id': 'session-01'}, files=_file(1))
+        assert ended.status_code == 409
+        assert 'Đang diễn ra' in ended.json()['detail']
+        future = client.post('/api/sessions', json={"class_id": "class-01", "course_id": "course-01", "date": (date.today() + timedelta(days=1)).isoformat(), "start_time": "08:00:00", "end_time": "10:00:00", "status": "Đang diễn ra"}).json()['id']
+        assert client.post('/api/face/recognize', data={'session_id': future}, files=_file(2)).status_code == 409
+    finally: app.dependency_overrides.clear()
+
+
+def test_late_arrival_is_recorded_as_late(client):
+    face_routes._stability.clear()
+    _use_fake(FakeFaceService())
+    try:
+        _train_student_01(client)
+        session_id = _live_session(client, start_offset_minutes=60 * 24)
+        for index in range(3):
+            response = client.post('/api/face/recognize', data={'session_id': session_id}, files=_file(index))
+        assert response.json()['attendance_state'] == 'recorded'
+        records = [item for item in client.get('/api/attendance').json() if item['session_id'] == session_id]
+        expected = 'Đi trễ' if datetime.now() - datetime.combine(date.today(), datetime.min.time()) > timedelta(minutes=face_routes.settings.attendance_late_after_minutes) else 'Có mặt'
+        assert [item['status'] for item in records] == [expected]
+    finally: app.dependency_overrides.clear()
+
+
+def test_stale_processing_registration_can_be_trained_again(client):
+    from backend.app import database
+    from backend.app.models import FaceRegistrationModel, StudentModel
+
+    _use_fake(FakeFaceService())
+    try:
+        _collect(client)
+        db = database.SessionLocal()
+        try:
+            registration = db.query(FaceRegistrationModel).filter_by(student_id='student-01').one()
+            registration.status = 'PROCESSING'
+            db.get(StudentModel, 'student-01').face_status = 'PROCESSING'
+            db.commit()
+        finally:
+            db.close()
+        retrained = client.post('/api/face/registrations/student-01/train')
+        assert retrained.status_code == 200
+        assert retrained.json()['status'] == 'TRAINED'
+    finally: app.dependency_overrides.clear()
+
+
+def test_similarity_is_clamped_to_cosine_range():
+    assert face_service.clamp_similarity(np.float32(1.0000002)) == 1.0
+    assert face_service.clamp_similarity(-1.5) == -1.0
+    assert face_service.clamp_similarity(0.25) == 0.25
+
+
+def test_revoked_student_is_not_recognized_or_recorded(client):
+    """TC07: after revoking face data the student is no longer a candidate."""
+    face_routes._stability.clear()
+    _use_fake(FakeFaceService())
+    try:
+        _collect(client)
+        assert client.post('/api/face/registrations/student-01/train').status_code == 200
+        assert client.delete('/api/face/student-01').status_code == 200
+        session_id = _live_session(client)
+        for frame in range(4):
+            body = client.post('/api/face/recognize/many', data={'session_id': session_id}, files=_file(frame)).json()
+            assert all(not face['recognized'] for face in body['faces'])
+        assert [item for item in client.get('/api/attendance').json() if item['session_id'] == session_id] == []
     finally: app.dependency_overrides.clear()

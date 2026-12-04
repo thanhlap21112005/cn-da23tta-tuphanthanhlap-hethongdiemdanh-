@@ -1,6 +1,7 @@
-import { Camera, CheckCircle2, Pause, Play, ScanFace, ShieldAlert, UserRound } from 'lucide-react'
+import { Camera, CheckCircle2, Pause, Play, ScanFace, ShieldAlert, Trash2, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { ConfirmDialog } from '../components/common/ConfirmDialog'
 import { ActionNotice, Notice } from '../components/common/Notice'
 import { ApiError } from '../services/api'
 import { FaceRegistration, faceApi, faceWorkflowStatusLabel } from '../services/face'
@@ -44,6 +45,8 @@ export function FaceRegistrationPage() {
   const [captureMessage, setCaptureMessage] = useState('Bắt đầu phiên để tự nhận diện và chụp khuôn mặt.')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [revokeOpen, setRevokeOpen] = useState(false)
+  const [revokeError, setRevokeError] = useState('')
   const selected = useMemo(() => students.find((item) => item.id === studentId), [students, studentId])
 
   const stopAutoCapture = useCallback(() => {
@@ -158,6 +161,33 @@ export function FaceRegistrationPage() {
       setNotice({ type: value.status === 'TRAINED' ? 'success' : 'error', message: value.status === 'TRAINED' ? 'Đã xử lý dữ liệu khuôn mặt thành công; sinh viên sẵn sàng nhận diện.' : value.failure_reason ?? 'Xử lý khuôn mặt thất bại.' })
     } catch (error) {
       setNotice({ type: 'error', message: error instanceof ApiError ? error.message : 'Không thể xử lý khuôn mặt.' })
+      // A timeout does not mean the backend stopped; show its real state.
+      await refreshSelected(selected.id)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function refreshSelected(id: string) {
+    try {
+      const value = await faceApi.registration(id)
+      setRegistration(value)
+      setStudents((items) => items.map((item) => item.id === id ? { ...item, face_registered: value.status === 'TRAINED', face_status: value.status, face_registration_version: value.version } : item))
+    } catch { /* the notice already explains the failure */ }
+  }
+
+  async function revoke() {
+    if (!selected) return
+    setBusy(true)
+    try {
+      closeCamera()
+      await faceApi.revoke(selected.id)
+      await refreshSelected(selected.id)
+      setRevokeOpen(false); setRevokeError('')
+      setCaptureMessage('Đã xóa dữ liệu khuôn mặt. Có thể bắt đầu thu thập lại.')
+      setNotice({ type: 'success', message: 'Đã xóa ảnh, mẫu và dữ liệu khuôn mặt của sinh viên.' })
+    } catch (error) {
+      setRevokeError(error instanceof ApiError ? error.message : 'Không thể xóa dữ liệu khuôn mặt.')
     } finally {
       setBusy(false)
     }
@@ -185,6 +215,7 @@ export function FaceRegistrationPage() {
         <div className="registration-state"><CheckCircle2 size={17} />{registration?.status === 'COLLECTED' ? 'Đã thu thập đủ ảnh hợp lệ.' : registration?.status === 'TRAINED' ? 'Sẵn sàng nhận diện.' : captureMessage}</div>
       </section>
     </div>
-    <section className="face-panel recognition-info"><div className="recognition-info__heading"><ScanFace size={20} /><div><h3>Bước 2: Xử lý dữ liệu khuôn mặt</h3><p>Tạo đặc trưng cho từng ảnh, loại ảnh lỗi, lưu mẫu và vector đại diện đã chuẩn hóa.</p></div></div><div className="ai-stat-list"><div><span>Ảnh hợp lệ</span><strong>{registration?.valid_count ?? 0}</strong></div><div><span>Mẫu dữ liệu</span><strong>{registration?.embedding_count ?? 0}</strong></div><div><span>Thời gian</span><strong>{registration?.processing_time_ms ? `${registration.processing_time_ms} ms` : '—'}</strong></div></div><button className="button button--primary" disabled={busy || (registration?.status !== 'COLLECTED' && registration?.status !== 'FAILED')} onClick={() => void train()}><ScanFace size={16} />{busy ? 'Đang xử lý…' : registration?.status === 'FAILED' ? 'Xử lý lại' : 'Bắt đầu xử lý khuôn mặt'}</button></section>
+    <section className="face-panel recognition-info"><div className="recognition-info__heading"><ScanFace size={20} /><div><h3>Bước 2: Xử lý dữ liệu khuôn mặt</h3><p>Tạo đặc trưng cho từng ảnh, loại ảnh lỗi, lưu mẫu và vector đại diện đã chuẩn hóa.</p></div></div><div className="ai-stat-list"><div><span>Ảnh hợp lệ</span><strong>{registration?.valid_count ?? 0}</strong></div><div><span>Mẫu dữ liệu</span><strong>{registration?.embedding_count ?? 0}</strong></div><div><span>Thời gian</span><strong>{registration?.processing_time_ms ? `${registration.processing_time_ms} ms` : '—'}</strong></div></div><button className="button button--primary" disabled={busy || cameraOpen || !registration || !['COLLECTED', 'FAILED', 'PROCESSING'].includes(registration.status)} onClick={() => void train()}><ScanFace size={16} />{busy ? 'Đang xử lý…' : registration?.status === 'FAILED' || registration?.status === 'PROCESSING' ? 'Xử lý lại' : 'Bắt đầu xử lý khuôn mặt'}</button><button className="button button--danger" disabled={busy || !selected || (!registration?.id && selected.face_status === 'NOT_REGISTERED')} onClick={() => { setRevokeError(''); setRevokeOpen(true) }}><Trash2 size={16} />Xóa dữ liệu khuôn mặt</button></section>
+    {revokeOpen && selected && <ConfirmDialog title="Xóa dữ liệu khuôn mặt" message={`Xóa toàn bộ ảnh, mẫu và dữ liệu nhận diện của ${selected.full_name}? Sinh viên sẽ phải đăng ký khuôn mặt lại từ đầu.`} error={revokeError} confirmLabel={busy ? 'Đang xóa…' : 'Xóa dữ liệu'} onConfirm={() => void revoke()} onClose={() => !busy && setRevokeOpen(false)} />}
   </div>
 }

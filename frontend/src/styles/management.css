@@ -62,3 +62,5 @@
 @media (max-width: 880px) { .toolbar, .page-intro { align-items: stretch; flex-direction: column; }.search-control { width: 100%; }.filter-controls select { flex: 1; min-width: 150px; } }
 @media (max-width: 600px) { .modal-overlay { padding: 12px; }.modal { max-height: calc(100vh - 24px); }.form-grid { grid-template-columns: 1fr; }.modal-header, .entity-form, .confirm-dialog { padding-right: 16px; padding-left: 16px; }.form-actions .button { flex: 1; }.page-intro .button { width: 100%; }.detail-list > div { align-items: flex-start; flex-direction: column; gap: 5px; }.detail-list > div strong { text-align: left; } }
 .management-readonly-note { display: flex; align-items: center; gap: 9px; border: 1px solid #f0c36c; border-radius: 9px; background: #fffbeb; padding: 12px 14px; color: #92400e; font-size: 13px; line-height: 1.45; }.page-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.row-actions button:disabled { cursor: not-allowed; opacity: .45; }
+.row-actions button:disabled:hover { border-color: var(--border); background: white; color: #516179; }

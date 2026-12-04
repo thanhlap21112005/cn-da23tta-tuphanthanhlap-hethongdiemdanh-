@@ -32,6 +32,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from backend.app.services.face import FaceProcessingError, get_face_service, normalize_embedding
 from backend.app.services.face_training import representative_embedding
+from backend.app.services.recognition_candidates import RecognitionCandidates
 
 
 def parse_args() -> argparse.Namespace:
@@ -74,8 +75,9 @@ def main() -> int:
         except FaceProcessingError:
             rejected += 1
     # Evaluate the same operation used by the API: a normalized ArcFace query
-    # against one normalized enrollment centroid per identity.  Leave one
-    # image out for each genuine query so no query is part of its own template.
+    # scored as max(centroid similarity, mean of the K nearest enrollment
+    # samples).  Leave one image out for each genuine query so no query is part
+    # of its own enrollment.
     by_person: dict[str, list[np.ndarray]] = defaultdict(list)
     for person_id, embedding in samples:
         by_person[person_id].append(embedding)
@@ -83,15 +85,16 @@ def main() -> int:
     for person_id, person_embeddings in by_person.items():
         if len(person_embeddings) < 2:
             continue
-        other_templates = {
-            other_id: representative_embedding(other_embeddings)
-            for other_id, other_embeddings in by_person.items()
-            if other_id != person_id and other_embeddings
-        }
+        others = [other_id for other_id, other_embeddings in by_person.items() if other_id != person_id and other_embeddings]
+        impostors = RecognitionCandidates.from_vectors(
+            others, [representative_embedding(by_person[other_id]) for other_id in others], {other_id: by_person[other_id] for other_id in others},
+        )
         for index, query in enumerate(person_embeddings):
-            enrollment = representative_embedding(person_embeddings[:index] + person_embeddings[index + 1:])
-            genuine.append(float(np.dot(query, enrollment)))
-            impostor.extend(float(np.dot(query, template)) for template in other_templates.values())
+            enrollment = person_embeddings[:index] + person_embeddings[index + 1:]
+            own = RecognitionCandidates.from_vectors([person_id], [representative_embedding(enrollment)], {person_id: enrollment})
+            genuine.append(float(own.score(query)[0, 0]))
+            if others:
+                impostor.extend(float(score) for score in impostors.score(query)[0])
     if not genuine or not impostor:
         print("Cần ít nhất một cặp cùng người và một cặp khác người sau khi lọc ảnh.", file=sys.stderr)
         return 3
@@ -101,7 +104,7 @@ def main() -> int:
         frr = sum(score < threshold for score in genuine) / len(genuine)
         options.append((abs(far - frr), threshold, far, frr))
     _, candidate, far, frr = min(options)
-    report = {"model_name": service.model_name, "embedding_dimension": 512, "score_protocol": "leave-one-out ArcFace query vs L2-normalized enrollment centroid", "accepted_images": len(samples), "rejected_images": rejected, "genuine_pair_count": len(genuine), "impostor_pair_count": len(impostor), "genuine_score_range": [min(genuine), max(genuine)], "impostor_score_range": [min(impostor), max(impostor)], "equal_error_rate_candidate": {"threshold": candidate, "far": far, "frr": frr}, "warning": "Đây chỉ là ngưỡng ứng viên từ tập kiểm thử có sự đồng ý; không phải ngưỡng chính thức cho điểm danh."}
+    report = {"model_name": service.model_name, "embedding_dimension": 512, "score_protocol": "leave-one-out ArcFace query: max(centroid cosine, mean of top-K enrollment sample cosines)", "accepted_images": len(samples), "rejected_images": rejected, "genuine_pair_count": len(genuine), "impostor_pair_count": len(impostor), "genuine_score_range": [min(genuine), max(genuine)], "impostor_score_range": [min(impostor), max(impostor)], "equal_error_rate_candidate": {"threshold": candidate, "far": far, "frr": frr}, "warning": "Đây chỉ là ngưỡng ứng viên từ tập kiểm thử có sự đồng ý; không phải ngưỡng chính thức cho điểm danh."}
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if args.output:
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")

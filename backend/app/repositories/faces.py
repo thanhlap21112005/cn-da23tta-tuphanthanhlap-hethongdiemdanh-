@@ -63,3 +63,28 @@ def revoke_active_face_templates(db: Session, student_id: str) -> int:
         template.embedding = None
         template.revoked_at = revoked_at
     return len(templates)
+
+
+def active_samples_for_students(db: Session, model_name: str, student_ids: list[str]) -> list[tuple[str, list[float]]]:
+    """Per-image embeddings of each student's current, TRAINED registration.
+
+    Samples of an older version (a re-registration in progress, or revoked)
+    are excluded because only the registration whose version equals the
+    student's current version can be TRAINED and active.
+    """
+    rows: list[tuple[str, list[float]]] = []
+    # Chunked to respect SQL Server's 2100-parameter limit.
+    for start in range(0, len(student_ids), 1000):
+        chunk = student_ids[start:start + 1000]
+        rows.extend(db.execute(
+            select(FaceEmbeddingSampleModel.student_id, FaceEmbeddingSampleModel.embedding)
+            .join(FaceRegistrationModel, FaceRegistrationModel.id == FaceEmbeddingSampleModel.registration_id)
+            .join(StudentModel, StudentModel.id == FaceEmbeddingSampleModel.student_id)
+            .where(
+                FaceEmbeddingSampleModel.model_name == model_name,
+                FaceEmbeddingSampleModel.student_id.in_(chunk),
+                FaceRegistrationModel.status == "TRAINED",
+                FaceRegistrationModel.version == StudentModel.face_registration_version,
+            )
+        ).tuples())
+    return rows

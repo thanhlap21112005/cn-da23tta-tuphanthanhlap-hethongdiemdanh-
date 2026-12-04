@@ -21,13 +21,14 @@ def _detect_media_type(payload: bytes) -> str | None:
     return None
 
 
-async def decode_uploaded_face_image(upload: UploadFile) -> np.ndarray:
-    """Read only JPEG/PNG bytes from the request; never persist the original."""
+def _declared_type(upload: UploadFile) -> str:
     declared_type = (upload.content_type or "").casefold()
     if declared_type and declared_type not in _ALLOWED_MEDIA_TYPES:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Chỉ chấp nhận ảnh JPG, JPEG hoặc PNG.")
+    return declared_type
 
-    payload = await upload.read(settings.max_face_upload_bytes + 1)
+
+def _decode(payload: bytes, declared_type: str) -> np.ndarray:
     if not payload:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "File ảnh đang trống.")
     if len(payload) > settings.max_face_upload_bytes:
@@ -44,3 +45,20 @@ async def decode_uploaded_face_image(upload: UploadFile) -> np.ndarray:
     if not width or not height or max(width, height) > settings.max_face_image_dimension:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Kích thước ảnh vượt quá giới hạn cho phép.")
     return image
+
+
+async def decode_uploaded_face_image(upload: UploadFile) -> np.ndarray:
+    """Read only JPEG/PNG bytes from the request; never persist the original."""
+    declared_type = _declared_type(upload)
+    return _decode(await upload.read(settings.max_face_upload_bytes + 1), declared_type)
+
+
+def read_uploaded_face_image(upload: UploadFile) -> np.ndarray:
+    """Synchronous variant for endpoints that run in FastAPI's threadpool.
+
+    Face analysis is CPU-bound; running it in a plain ``def`` endpoint keeps the
+    event loop free for every other request while InsightFace is working.
+    """
+    declared_type = _declared_type(upload)
+    upload.file.seek(0)
+    return _decode(upload.file.read(settings.max_face_upload_bytes + 1), declared_type)

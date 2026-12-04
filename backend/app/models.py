@@ -92,3 +92,17 @@ class FaceEmbeddingSampleModel(Base):
 class UserModel(Base):
     __tablename__="nguoi_dung"
     id: Mapped[str]=mapped_column(String(36),primary_key=True); username: Mapped[str]=mapped_column("ten_dang_nhap",String(80),unique=True); password_hash: Mapped[str]=mapped_column("mat_khau_hash",String(255)); role: Mapped[str]=mapped_column("vai_tro",String(50)); status: Mapped[str]=mapped_column("trang_thai",String(30))
+
+
+class AuditLogModel(Base):
+    """Who changed sensitive data, when, and how (attendance, biometrics, students, sessions)."""
+    __tablename__ = "nhat_ky_thao_tac"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str | None] = mapped_column("nguoi_dung_id", ForeignKey("nguoi_dung.id", ondelete="RESTRICT"), nullable=True)
+    username: Mapped[str] = mapped_column("ten_dang_nhap", String(80), nullable=False)
+    action: Mapped[str] = mapped_column("hanh_dong", String(50), nullable=False)
+    entity: Mapped[str] = mapped_column("doi_tuong", String(50), nullable=False)
+    entity_id: Mapped[str | None] = mapped_column("doi_tuong_id", String(80), nullable=True)
+    detail: Mapped[str | None] = mapped_column("chi_tiet", String(1000), nullable=True)
+    # Local server time, like attendance times, so the log reads naturally.
+    created_at: Mapped[datetime] = mapped_column("thoi_gian", DateTime, default=datetime.now, nullable=False, index=True)

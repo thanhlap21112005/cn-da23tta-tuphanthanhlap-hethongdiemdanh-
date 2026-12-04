@@ -188,3 +188,45 @@ def test_cors_is_limited_to_local_frontend(client):
     assert "authorization" in allowed.headers["access-control-allow-headers"].casefold()
     rejected = client.options("/api/health", headers={"Origin": "https://untrusted.example", "Access-Control-Request-Method": "GET"})
     assert "access-control-allow-origin" not in rejected.headers
+
+
+def test_empty_phone_is_stored_as_missing(client):
+    import uuid
+    created = client.post("/api/students", json=student_payload(student_code=f"PHONE-{uuid.uuid4().hex[:10]}", email=f"{uuid.uuid4().hex[:8]}@mock.local", phone="  "))
+    assert created.status_code == 201
+    assert created.json()["phone"] is None
+
+
+def test_closing_a_session_records_absent_students_once(client):
+    payload = {"class_id": "class-01", "course_id": "course-01", "date": "2026-10-12", "start_time": "08:00:00", "end_time": "10:00:00", "status": "Đang diễn ra"}
+    session_id = client.post("/api/sessions", json=payload).json()["id"]
+    present = {"session_id": session_id, "student_id": "student-01", "class_id": "class-01", "course_id": "course-01", "date": "2026-10-12", "attendance_time": "08:01:00", "status": "Có mặt", "method": "Ghi nhận thủ công"}
+    assert client.post("/api/attendance", json=present).status_code == 201
+
+    closed = client.post(f"/api/sessions/{session_id}/close")
+    assert closed.status_code == 200
+    assert closed.json()["absent_count"] == 1
+    assert closed.json()["session"]["status"] == "Đã kết thúc"
+    records = {item["student_id"]: item for item in client.get("/api/attendance").json() if item["session_id"] == session_id}
+    assert records["student-01"]["status"] == "Có mặt"
+    assert records["student-02"]["status"] == "Vắng"
+    assert records["student-02"]["method"] == "Kết thúc buổi học"
+
+    again = client.post(f"/api/sessions/{session_id}/close")
+    assert again.status_code == 200
+    assert again.json()["absent_count"] == 0
+
+
+def test_login_with_wrong_password_is_rejected(client):
+    """TC01: a wrong password returns 401 without a token."""
+    response = client.post("/api/auth/login", json={"username": "testadmin", "password": "wrong-password-1"})
+    assert response.status_code == 401
+    assert "access_token" not in response.json()
+
+
+def test_session_with_unknown_class_or_course_is_rejected(client):
+    """TC04: a session cannot reference a class or course that does not exist."""
+    payload = {"class_id": "class-unknown", "course_id": "course-01", "date": "2026-10-10", "start_time": "07:00:00", "end_time": "09:00:00", "status": "Đang diễn ra"}
+    assert client.post("/api/sessions", json=payload).status_code == 422
+    assert client.post("/api/sessions", json={**payload, "class_id": "class-01", "course_id": "course-unknown"}).status_code == 422
+    assert [item["id"] for item in client.get("/api/sessions").json()] == ["session-01"]

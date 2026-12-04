@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-from datetime import date, time
+from datetime import date, datetime, time
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 StudentStatus = Literal["Đang học", "Tạm nghỉ", "Đã nghỉ"]
 CourseStatus = Literal["Đang hoạt động", "Tạm ngưng"]
 ClassStatus = Literal["Đang hoạt động", "Tạm dừng"]
 AttendanceStatus = Literal["Có mặt", "Đi trễ", "Vắng"]
-AttendanceMethod = Literal["Nhận diện khuôn mặt", "Ghi nhận thủ công"]
+AttendanceMethod = Literal["Nhận diện khuôn mặt", "Ghi nhận thủ công", "Kết thúc buổi học"]
 
 
 class Schema(BaseModel):
@@ -23,6 +23,14 @@ class StudentInput(Schema):
     email: str = Field(pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$", max_length=254)
     phone: str | None = Field(default=None, max_length=25)
     status: StudentStatus = "Đang học"
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def _empty_phone_is_missing(cls, value):
+        # An empty form field means "no phone", not an empty-string phone number.
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 class StudentCreate(StudentInput):
@@ -112,6 +120,11 @@ class SessionRecord(SessionInput):
     id: str
 
 
+class SessionCloseResult(Schema):
+    session: SessionRecord
+    absent_count: int = Field(ge=0)
+
+
 class AttendanceCreate(Schema):
     session_id: str = Field(min_length=1, max_length=80, description="Định danh buổi học để chống ghi nhận trùng.")
     student_id: str = Field(min_length=1)
@@ -125,6 +138,24 @@ class AttendanceCreate(Schema):
 
 class Attendance(AttendanceCreate):
     id: str
+
+
+class AttendanceUpdate(Schema):
+    """Manual correction of one record by an authorised lecturer/admin."""
+    status: AttendanceStatus
+    attendance_time: time | None = None
+    reason: str = Field(min_length=3, max_length=300, description="Lý do chỉnh sửa, được lưu vào nhật ký thao tác.")
+
+
+class AuditLog(Schema):
+    id: str
+    user_id: str | None
+    username: str
+    action: str
+    entity: str
+    entity_id: str | None
+    detail: str | None
+    created_at: datetime
 
 
 class HealthResponse(Schema):
@@ -181,15 +212,6 @@ class FaceDetectResponse(Schema):
     face_count: int = Field(ge=0)
     faces: list[FaceDetection]
     processing_time_ms: float = Field(ge=0)
-
-
-class FaceRegisterResponse(Schema):
-    status: Literal["registered"]
-    student_id: str
-    model_name: str
-    embedding_dimension: Literal[512]
-    processing_time_ms: float = Field(ge=0)
-    message: str
 
 
 class FaceRecognizeResponse(Schema):

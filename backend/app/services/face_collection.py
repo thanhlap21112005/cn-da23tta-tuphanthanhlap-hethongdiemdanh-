@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 from ..core.config import settings
-from .face import DetectedFace, FaceProcessingError
+from .face import DetectedFace, FaceProcessingError, estimate_yaw
 
 FACE_IMAGE_ROOT = Path(__file__).resolve().parents[2] / "data" / "face-images"
 
@@ -26,12 +26,7 @@ def capture_quality(image: np.ndarray, face: DetectedFace) -> tuple[float, float
         raise FaceProcessingError("Ánh sáng khuôn mặt chưa phù hợp; hãy di chuyển đến nơi đủ sáng.")
     if sharpness < settings.min_face_sharpness:
         raise FaceProcessingError("Ảnh khuôn mặt bị mờ; hãy giữ yên camera và chụp lại.")
-    yaw: float | None = None
-    if face.landmarks and len(face.landmarks) >= 3:
-        left_eye, right_eye, nose = face.landmarks[:3]
-        midpoint = (left_eye[0] + right_eye[0]) / 2
-        eye_distance = max(abs(right_eye[0] - left_eye[0]), 1.0)
-        yaw = round(float((nose[0] - midpoint) / eye_distance), 3)
+    yaw = estimate_yaw(face.landmarks)
     return round(brightness, 2), round(sharpness, 2), yaw
 
 

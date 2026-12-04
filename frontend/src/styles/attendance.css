@@ -11,3 +11,12 @@
 @keyframes attendance-scan { 0%, 100% { top: 24%; opacity: .25; } 50% { top: 70%; opacity: 1; } }
 @media (max-width: 1060px) { .attendance-controls { grid-template-columns: 1fr 1fr; }.attendance-workspace { grid-template-columns: 1fr; }.recognition-empty { min-height: 200px; }.recognized-student { grid-template-columns: 65px 1fr; }.recognized-student__identity { margin-top: 0; padding-left: 0; }.recognized-student dl, .recognized-student > p { grid-column: 1 / -1; } }
 @media (max-width: 620px) { .attendance-controls { grid-template-columns: 1fr; padding: 15px; }.attendance-camera { min-height: 300px; }.attendance-actions { display: grid; grid-template-columns: 1fr; }.attendance-actions .button { width: 100%; }.attendance-table-heading { align-items: start; flex-direction: column; }.attendance-camera__copy { margin-top: 142px; }.attendance-camera__guide { width: 140px; height: 178px; } }
+.attendance-session-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; color: var(--primary); font-size: 13px; font-weight: 600; }
+.face-overlay { position: absolute; z-index: 5; inset: 0; pointer-events: none; }
+.face-overlay__box { position: absolute; border: 2px solid #cbd5e1; border-radius: 8px; box-shadow: 0 0 0 1px rgba(15, 23, 42, .35); transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease; }
+.face-overlay__box span { position: absolute; bottom: 100%; left: -2px; max-width: 260px; margin-bottom: 4px; overflow: hidden; border-radius: 6px; background: rgba(51, 65, 85, .92); padding: 3px 7px; color: white; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.face-overlay__box--done { border-color: #4ade80; }
+.face-overlay__box--done span { background: rgba(21, 128, 61, .95); }
+.face-overlay__box--pending { border-color: #fbbf24; }
+.face-overlay__box--pending span { background: rgba(180, 83, 9, .95); }
+.attendance-camera--live.is-running::before { content: 'Quét toàn bộ khung hình — nhận diện nhiều người cùng lúc'; }

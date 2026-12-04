@@ -29,6 +29,14 @@ seed in một mật khẩu ngẫu nhiên một lần để lưu lại. Không co
 - POST/PUT/DELETE yêu cầu vai trò `Admin` hoặc `Giảng viên`.
 - `GET/POST/PUT/DELETE /api/sessions` quản lý buổi học thật; không thể sửa/xóa
   buổi đã có bản ghi điểm danh.
+- `GET /api/attendance` lọc theo `class_id`, `course_id`, `session_id`, ngày, trạng thái;
+  `POST` ghi thủ công, `PUT /api/attendance/{id}` sửa kèm `reason` (Admin/Giảng viên),
+  `DELETE /api/attendance/{id}?reason=...` chỉ Admin.
+- `GET /api/audit-logs` (chỉ Admin): nhật ký thao tác nhạy cảm — điểm danh thủ công,
+  sửa/xóa điểm danh, thêm/sửa/xóa/nhập sinh viên, kết thúc/xóa buổi học, bắt đầu/
+  xử lý/thu hồi dữ liệu khuôn mặt.
+- `POST /api/sessions/{id}/close` kết thúc buổi học và ghi `Vắng` cho mọi sinh
+  viên `Đang học` của lớp chưa có bản ghi điểm danh.
 
 ## Sinh trắc học
 
@@ -51,6 +59,18 @@ Luồng bắt buộc là `NOT_REGISTERED → COLLECTED → PROCESSING → TRAINE
 4. `POST /api/face/recognize` phải kèm `session_id`. Chỉ sinh viên `TRAINED`
    trong lớp của buổi học mới được so sánh; backend đòi hỏi nhiều frame ổn định,
    kiểm tra chênh lệch với ứng viên thứ hai và ràng buộc điểm danh duy nhất.
+   `POST /api/face/recognize/many` xử lý mọi khuôn mặt trong khung hình: lọc
+   chất lượng (`FACE_RECOGNITION_MIN_FACE_PX`, `FACE_RECOGNITION_MAX_YAW`),
+   theo dõi từng khuôn mặt qua các frame và gộp embedding gần nhất, chấm điểm
+   `max(cosine với vector đại diện, trung bình K mẫu gần nhất)`, rồi gán 1–1
+   (điểm cao trước, phải hơn ứng viên còn lại `FACE_RECOGNITION_MIN_MARGIN`).
+   Sau khi đổi cách chấm điểm, hãy hiệu chỉnh lại ngưỡng bằng
+   `ai/tests/evaluate_face_threshold.py`, script dùng đúng giao thức này.
+   Buổi học phải ở trạng thái `Đang diễn ra` và diễn ra trong hôm nay; đến muộn
+   hơn `ATTENDANCE_LATE_AFTER_MINUTES` được ghi `Đi trễ`.
+5. `DELETE /api/face/{student_id}` xóa ảnh, embedding và mẫu đang dùng. Đây cũng
+   là cách làm lại khi một phiên đăng ký bị bỏ dở. Phiên kẹt ở `PROCESSING` do
+   server dừng giữa chừng có thể gọi lại `.../train`.
    Giao diện điểm danh dùng `POST /api/face/recognize/many`: một frame có thể
    chứa nhiều khuôn mặt; mỗi sinh viên được theo dõi ổn định riêng và chỉ được
    ghi nhận tối đa một lần trong buổi học.

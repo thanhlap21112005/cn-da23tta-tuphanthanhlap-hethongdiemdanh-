@@ -48,11 +48,29 @@ npm run build
 
 - Đăng nhập Bearer token với phân quyền `Admin`/`Giảng viên`; API đọc và API
   ghi quản trị đều yêu cầu đăng nhập.
-- Frontend đọc dữ liệu cho lịch sử, dashboard và báo cáo CSV. Trang camera lấy
-  buổi học, lớp và môn trực tiếp từ API/SQLite, không dùng session mock.
+- Frontend quản lý sinh viên, lớp, môn và **buổi học** (thêm/sửa/xóa, bắt đầu,
+  kết thúc). Lịch sử, dashboard và báo cáo CSV đọc dữ liệu thật từ API.
+- Điểm danh bằng camera chỉ chạy cho buổi học **Đang diễn ra trong hôm nay**.
+  Sinh viên đến sau `ATTENDANCE_LATE_AFTER_MINUTES` (mặc định 15 phút) được ghi
+  `Đi trễ`. Khi kết thúc buổi học, sinh viên đang học chưa điểm danh được ghi
+  `Vắng`, nên tỷ lệ chuyên cần phản ánh đúng thực tế.
 - InsightFace `buffalo_l`, `CPUExecutionProvider`, embedding 512 chiều và luồng
   phiên bản hóa `Thu thập ảnh → Học embedding → Nhận diện điểm danh`; API không
   trả embedding thô. Chỉ trạng thái `TRAINED` mới được phép nhận diện.
+- Model InsightFace được nạp nền khi backend khởi động; xử lý khuôn mặt chạy
+  trong threadpool nên các trang khác không bị chặn khi camera đang quét.
+- Lịch sử điểm danh lọc theo lớp, môn, buổi, ngày; ghi nhận thủ công, sửa kết
+  quả kèm lý do (Admin/Giảng viên) và xóa bản ghi (chỉ Admin). Báo cáo theo cùng
+  bộ lọc, có bảng chuyên cần từng sinh viên và xuất CSV.
+- Nhật ký thao tác (bảng `nhat_ky_thao_tac`, migration 0004) ghi người thực hiện,
+  thời gian và nội dung trước – sau của các thao tác nhạy cảm; Admin xem tại
+  trang Cài đặt.
+- Nhận diện nhiều người cùng lúc: frontend gửi khung hình 1280 px và vẽ khung
+  tên lên video; backend chỉ nạp model detection + recognition (nhanh ~3 lần),
+  lọc mặt quá nhỏ (< 48 px) hoặc quay nghiêng, chấm điểm mỗi sinh viên bằng
+  `max(vector đại diện, trung bình 3 mẫu gần nhất)`, gán 1–1 trong khung hình và
+  theo dõi từng khuôn mặt qua các frame (gộp embedding, phải ra cùng một người
+  liên tiếp) trước khi ghi điểm danh.
 - Camera chỉ là preview do người dùng chủ động bật và luôn giải phóng khi kết
   thúc/rời trang. Khi bắt đầu, hệ thống quét liên tục từng frame, nhận diện
   nhiều khuôn mặt cùng lúc và theo dõi độ ổn định riêng cho từng sinh viên.

@@ -4,12 +4,11 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 export function LoginPage() {
-  const { isAuthenticated, login } = useAuth()
+  const { isAuthenticated, sessionExpired, login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [remember, setRemember] = useState(false)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
 
@@ -22,12 +21,12 @@ export function LoginPage() {
     setError('')
 
     if (!username.trim() || !password) {
-      setError('Vui lòng nhập đầy đủ tên đăng nhập/email và mật khẩu.')
+      setError('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.')
       return
     }
 
     setIsLoading(true)
-    const result = await login(username, password, remember)
+    const result = await login(username, password)
     setIsLoading(false)
 
     if (!result.success) {
@@ -65,12 +64,12 @@ export function LoginPage() {
             <p>Đăng nhập bằng tài khoản được xác thực bởi backend.</p>
           </div>
           <label>
-            Email hoặc tên đăng nhập
+            Tên đăng nhập
             <input
               type="text"
               value={username}
               onChange={(event) => setUsername(event.target.value)}
-              placeholder="Nhập email hoặc tên đăng nhập"
+              placeholder="Nhập tên đăng nhập"
               autoComplete="username"
               aria-invalid={Boolean(error)}
             />
@@ -86,14 +85,7 @@ export function LoginPage() {
               aria-invalid={Boolean(error)}
             />
           </label>
-          <label className="remember-me">
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(event) => setRemember(event.target.checked)}
-            />
-            <span>Ghi nhớ đăng nhập</span>
-          </label>
+          {!error && sessionExpired && <p className="form-error" role="alert">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="primary-button" type="submit" disabled={isLoading}>
             {isLoading ? (

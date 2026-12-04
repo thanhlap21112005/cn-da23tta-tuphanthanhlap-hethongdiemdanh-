@@ -2,6 +2,7 @@ import { ChevronLeft, LogOut, ScanFace } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { navigationItems } from '../../config/navigation'
 import { useAuth } from '../../contexts/AuthContext'
+import { initials } from '../../utils/initials'
 
 type SidebarProps = {
   collapsed: boolean
@@ -67,17 +68,17 @@ export function Sidebar({
 
         <div className="sidebar-footer">
           <div className="user-summary">
-            <div className="avatar">QT</div>
+            <div className="avatar">{initials(user?.username)}</div>
             <div className="user-copy">
-              <strong>{user?.displayName ?? 'Quản trị viên'}</strong>
-              <span>{user?.email ?? 'admin@faceattendance.vn'}</span>
+              <strong>{user?.displayName ?? user?.username ?? 'Người dùng'}</strong>
+              <span>{user?.role ?? '—'}</span>
             </div>
           </div>
           <button
             className="logout-button"
             type="button"
             onClick={handleLogout}
-            title="Đăng xuất (mô phỏng)"
+            title="Đăng xuất"
           >
             <LogOut size={19} />
             <span>Đăng xuất</span>
