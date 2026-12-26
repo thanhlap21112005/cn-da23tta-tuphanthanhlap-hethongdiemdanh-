@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 from ..core.config import settings
+from . import face_image_crypto
 from .face import DetectedFace, FaceProcessingError, estimate_yaw
 
 FACE_IMAGE_ROOT = Path(__file__).resolve().parents[2] / "data" / "face-images"
@@ -36,13 +37,22 @@ def pose_instruction(collected_count: int) -> str:
 
 
 def persist_image(payload: bytes, student_code: str, version: int) -> tuple[str, str]:
+    """Store the JPEG encrypted at rest; the digest is of the plaintext image."""
     digest = hashlib.sha256(payload).hexdigest()
     relative = Path(student_code) / f"v{version}" / f"{digest}.jpg"
     path = FACE_IMAGE_ROOT / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists():
-        path.write_bytes(payload)
+        path.write_bytes(face_image_crypto.encrypt(payload, relative.as_posix()))
     return relative.as_posix(), digest
+
+
+def read_image_bytes(relative_path: str) -> bytes:
+    """Return the decrypted JPEG bytes of a stored registration image."""
+    blob = image_path(relative_path).read_bytes()
+    if not face_image_crypto.is_encrypted(blob):
+        return blob  # legacy file not yet migrated by scripts/encrypt_face_images.py
+    return face_image_crypto.decrypt(blob, Path(relative_path).as_posix())
 
 
 def image_path(relative_path: str) -> Path:

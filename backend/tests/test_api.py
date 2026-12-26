@@ -197,6 +197,28 @@ def test_empty_phone_is_stored_as_missing(client):
     assert created.json()["phone"] is None
 
 
+def test_phone_allows_at_most_ten_digits(client):
+    import uuid
+
+    def unique(**overrides):
+        return student_payload(student_code=f"PHONE-{uuid.uuid4().hex[:10]}", email=f"{uuid.uuid4().hex[:8]}@mock.local", **overrides)
+
+    assert client.post("/api/students", json=unique(phone="0901234567")).status_code == 201
+    for bad in ("09012345678", "090-123-456", "+84901234", "09O1234567", "０９０１２３４５６７"):
+        assert client.post("/api/students", json=unique(phone=bad)).status_code == 422, bad
+
+    created = client.post("/api/students", json=unique(phone="0901")).json()
+    assert client.put(f"/api/students/{created['id']}", json=unique(phone="01234567894")).status_code == 422
+
+    content = (
+        "student_code,full_name,email,phone,class_code\n"
+        "PHONE-CSV-1,Sinh viên CSV,phone.csv@example.local,01234567894,DA23TTA\n"
+    ).encode("utf-8")
+    response = client.post("/api/students/import", files={"file": ("students.csv", content, "text/csv")}, data={"consent": "true"})
+    assert response.status_code == 422
+    assert "tối đa 10 số" in response.text
+
+
 def test_closing_a_session_records_absent_students_once(client):
     payload = {"class_id": "class-01", "course_id": "course-01", "date": "2026-10-12", "start_time": "08:00:00", "end_time": "10:00:00", "status": "Đang diễn ra"}
     session_id = client.post("/api/sessions", json=payload).json()["id"]

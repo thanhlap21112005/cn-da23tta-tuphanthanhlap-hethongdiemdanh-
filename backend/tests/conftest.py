@@ -3,6 +3,15 @@ import os
 # Tests use fake face services; never load or download InsightFace at startup.
 os.environ.setdefault("FACE_PRELOAD_MODEL", "0")
 
+from backend.app.core.environment import load_local_environment
+
+# Use the local key when configured; otherwise a throwaway key for this run.
+load_local_environment()
+if not os.getenv("FACE_IMAGE_ENCRYPTION_KEY"):
+    from backend.app.services.face_image_crypto import generate_key
+
+    os.environ["FACE_IMAGE_ENCRYPTION_KEY"] = generate_key()
+
 from pathlib import Path
 
 import pytest

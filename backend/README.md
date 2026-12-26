@@ -77,6 +77,10 @@ Luồng bắt buộc là `NOT_REGISTERED → COLLECTED → PROCESSING → TRAINE
 
 `DELETE /api/face/{student_id}` xóa ảnh/embedding mẫu theo yêu cầu thu hồi.
 Các file ảnh nằm trong `backend/data/face-images/`, không được public hoặc log.
+Ảnh được mã hóa AES-256-GCM khi lưu (khóa `FACE_IMAGE_ENCRYPTION_KEY` trong
+`backend/.env`, đường dẫn tương đối của ảnh là dữ liệu xác thực kèm theo). Mất khóa
+thì không đọc lại được ảnh, nên hãy sao lưu khóa an toàn. Mã hóa/kiểm tra ảnh cũ:
+`.\.venv\Scripts\python.exe -m backend.scripts.encrypt_face_images [--check]`.
 
 `FACE_RECOGNITION_THRESHOLD` không có mặc định. Khi được cấu hình, kết quả đạt
 ngưỡng vẫn chỉ có trạng thái `experimental`; backend mới có thể tạo bản ghi demo

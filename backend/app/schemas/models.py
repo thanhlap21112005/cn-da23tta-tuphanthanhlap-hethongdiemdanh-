@@ -16,7 +16,10 @@ class Schema(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, from_attributes=True)
 
 
-class StudentInput(Schema):
+PHONE_MAX_DIGITS = 10
+
+
+class StudentFields(Schema):
     student_code: str = Field(min_length=3, max_length=30, examples=["23T102011"])
     full_name: str = Field(min_length=2, max_length=120)
     class_id: str = Field(min_length=1)
@@ -33,6 +36,17 @@ class StudentInput(Schema):
         return value
 
 
+class StudentInput(StudentFields):
+    # Only incoming data is checked: rows saved before this rule existed must
+    # still be readable through `Student`.
+    @field_validator("phone")
+    @classmethod
+    def _phone_has_at_most_ten_digits(cls, value: str | None):
+        if value is not None and not (value.isascii() and value.isdigit() and len(value) <= PHONE_MAX_DIGITS):
+            raise ValueError(f"Số điện thoại chỉ gồm chữ số và tối đa {PHONE_MAX_DIGITS} số.")
+        return value
+
+
 class StudentCreate(StudentInput):
     consent: bool = Field(description="Xác nhận đã có sự đồng ý hợp lệ để bắt đầu đăng ký khuôn mặt.")
 
@@ -41,7 +55,7 @@ class StudentUpdate(StudentInput):
     pass
 
 
-class Student(StudentInput):
+class Student(StudentFields):
     id: str
     # This value is owned by the biometric-template workflow.  It must not be
     # accepted from ordinary create/update payloads because that can drift from

@@ -10,7 +10,7 @@ import numpy as np
 
 from ..core.config import settings
 from .face import FaceProcessingError, FaceService, normalize_embedding, validate_face_quality
-from .face_collection import image_path
+from .face_collection import read_image_bytes
 
 
 def representative_embedding(embeddings: list[np.ndarray]) -> np.ndarray:
@@ -29,7 +29,7 @@ def extract_embeddings(image_paths: list[str], service: FaceService) -> tuple[li
     started = time.perf_counter()
     valid: list[tuple[int, np.ndarray]] = []
     for index, relative_path in enumerate(image_paths):
-        data = np.fromfile(image_path(relative_path), dtype=np.uint8)
+        data = np.frombuffer(read_image_bytes(relative_path), dtype=np.uint8)
         image = cv2.imdecode(data, cv2.IMREAD_COLOR)
         if image is None:
             continue

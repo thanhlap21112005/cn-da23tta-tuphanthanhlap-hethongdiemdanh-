@@ -90,8 +90,9 @@ async def import_students(file: UploadFile = File(...), consent: bool = Form(...
     "phone": values["phone"] or None, "class_id": class_model.id,
     "status": values["status"] or "Đang học",
    })
-  except ValidationError:
-   errors.append({"row": row_number, "message": "Dữ liệu sinh viên không hợp lệ."})
+  except ValidationError as exc:
+   phone_error = next((str(e["ctx"]["error"]) for e in exc.errors() if e["loc"] == ("phone",) and e["type"] == "value_error"), None)
+   errors.append({"row": row_number, "message": phone_error or "Dữ liệu sinh viên không hợp lệ."})
    continue
   code = candidate.student_code.casefold()
   if code in existing_codes or code in seen_codes:
