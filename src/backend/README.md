@@ -5,15 +5,15 @@ không bị xóa khi khởi động lại.
 
 ## Chạy cục bộ trên Windows
 
-Từ thư mục gốc dự án:
+Từ thư mục `src` (môi trường ảo `.venv` đặt ở thư mục gốc repo):
 
 ```powershell
 Copy-Item backend\.env.example backend\.env
 # Đặt AUTH_TOKEN_SECRET; tùy chọn đặt INITIAL_ADMIN_PASSWORD trước lần seed đầu.
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
-.\.venv\Scripts\python.exe -m backend.app.seed
-.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload --port 8000
+..\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+..\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
+..\.venv\Scripts\python.exe -m backend.app.seed
+..\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload --port 8000
 ```
 
 Lần seed đầu tiên tạo `admin1`. Nếu không đặt `INITIAL_ADMIN_PASSWORD`, lệnh
@@ -80,7 +80,7 @@ Các file ảnh nằm trong `backend/data/face-images/`, không được public 
 Ảnh được mã hóa AES-256-GCM khi lưu (khóa `FACE_IMAGE_ENCRYPTION_KEY` trong
 `backend/.env`, đường dẫn tương đối của ảnh là dữ liệu xác thực kèm theo). Mất khóa
 thì không đọc lại được ảnh, nên hãy sao lưu khóa an toàn. Mã hóa/kiểm tra ảnh cũ:
-`.\.venv\Scripts\python.exe -m backend.scripts.encrypt_face_images [--check]`.
+`..\.venv\Scripts\python.exe -m backend.scripts.encrypt_face_images [--check]`.
 
 `FACE_RECOGNITION_THRESHOLD` không có mặc định. Khi được cấu hình, kết quả đạt
 ngưỡng vẫn chỉ có trạng thái `experimental`; backend mới có thể tạo bản ghi demo
@@ -93,7 +93,7 @@ thức runtime: một query ArcFace được đối chiếu với centroid L2-no
 các ảnh đăng ký còn lại (leave-one-out), rồi báo FAR/FRR ứng viên:
 
 ```powershell
-.\.venv\Scripts\python.exe ai\tests\evaluate_face_threshold.py --manifest path\to\consented_manifest.csv --output threshold-report.json
+..\.venv\Scripts\python.exe ai\tests\evaluate_face_threshold.py --manifest path\to\consented_manifest.csv --output threshold-report.json
 ```
 
 Chỉ dùng kết quả sau khi tập kiểm thử đại diện điều kiện camera thực tế và đã
@@ -102,7 +102,7 @@ Chỉ dùng kết quả sau khi tập kiểm thử đại diện điều kiện 
 ## Kiểm thử
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest backend\tests -q
+..\.venv\Scripts\python.exe -m pytest backend\tests -q
 ```
 
 Pytest tạo SQLite tạm, chạy migration và seed riêng; không sửa

@@ -5,18 +5,18 @@
 *.py[cod]
 
 # Local configuration and secrets
-backend/.env
-frontend/.env.local
+src/backend/.env
+src/frontend/.env.local
 
 # Runtime data, including the local database and consented face images
-backend/data/
+src/backend/data/
 
 # Biometric sample images must be supplied locally when running image scripts
-ai/tests/*.jpg
+src/ai/tests/*.jpg
 
 # Frontend dependencies and build artifacts
-frontend/node_modules/
-frontend/dist/
+src/frontend/node_modules/
+src/frontend/dist/
 
 # Editor and operating-system files
 .vscode/

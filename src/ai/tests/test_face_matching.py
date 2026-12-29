@@ -1,7 +1,7 @@
 """Kiểm tra face matching bằng cosine similarity giữa hai ảnh tĩnh.
 
 Ví dụ chạy:
-    .\\.venv\\Scripts\\python.exe ai/tests/test_face_matching.py \
+    ..\\.venv\\Scripts\\python.exe ai/tests/test_face_matching.py \
         --image-a path\\to\\known_face.jpg \
         --image-b path\\to\\query_face.jpg
 

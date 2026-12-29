@@ -1,7 +1,7 @@
 """Kiểm tra InsightFace trên duy nhất một ảnh tĩnh chứa khuôn mặt.
 
 Ví dụ chạy:
-    .\\.venv\\Scripts\\python.exe ai/tests/test_insightface_image.py --image path\\to\\face.jpg
+    ..\\.venv\\Scripts\\python.exe ai/tests/test_insightface_image.py --image path\\to\\face.jpg
 
 Thêm ``--output annotated.jpg`` để lưu ảnh đã vẽ bounding box.
 """
